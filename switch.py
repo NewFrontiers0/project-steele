@@ -410,6 +410,87 @@ class SwitchClient:
             raise SwitchError(f"Could not save running-config: {tail}")
         return out
 
+    def prepare_swim_transfer(self, transfer_method, copy_vrf=None,
+                              source_interface=None, on_log=None):
+        """Best-effort switch-side tuning before a SWIM image transfer."""
+        def L(msg):
+            if on_log:
+                on_log(msg)
+
+        def enabled(name, default=True):
+            raw = os.environ.get(name)
+            if raw is None:
+                return default
+            return raw.strip().lower() not in {"0", "false", "no", "off"}
+
+        method = (transfer_method or "install-http").strip().lower()
+        copy_vrf = (copy_vrf or "").strip()
+        source_interface = (source_interface or "").strip()
+        protocol = {
+            "install-http": "HTTP",
+            "http": "HTTP",
+            "ftp": "FTP",
+            "ftp-active": "FTP",
+            "ftp-passive": "FTP",
+            "tftp": "TFTP",
+            "scp": "SCP",
+        }.get(method, method.upper() or "TRANSFER")
+
+        L(f"Optimizing switch transfer settings for {protocol}")
+        if method == "install-http":
+            L("  Direct install HTTP selected; IOS-XE install subsystem will pull the image")
+        if copy_vrf:
+            L(f"  Copy VRF will be used by transfer command: {copy_vrf}")
+        if not source_interface:
+            L("  No transfer source interface supplied; switch will choose source by route")
+
+        config_lines = []
+        if source_interface:
+            if protocol == "FTP":
+                config_lines.append(f"ip ftp source-interface {source_interface}")
+            elif protocol == "TFTP":
+                config_lines.append(f"ip tftp source-interface {source_interface}")
+            elif protocol == "HTTP":
+                config_lines.append(f"ip http client source-interface {source_interface}")
+            else:
+                L("  SCP uses the app-host SSH connection; no switch source-interface command applies")
+
+        if method in {"ftp", "ftp-active", "ftp-passive"}:
+            config_lines.append("ip ftp passive" if method == "ftp-passive" else "no ip ftp passive")
+
+        tcp_methods = {"install-http", "http", "ftp", "ftp-active", "ftp-passive", "scp"}
+        if method in tcp_methods and enabled("SWIM_ENABLE_TCP_PMTUD", True):
+            config_lines.append("ip tcp path-mtu-discovery")
+
+        if method == "scp" and enabled("SWIM_ENABLE_SSH_BULK_MODE", True):
+            config_lines.append("ip ssh bulk-mode")
+
+        deduped = []
+        for line in config_lines:
+            if line not in deduped:
+                deduped.append(line)
+
+        if not deduped:
+            L("  No switch transfer tuning commands required for this method")
+            return ""
+
+        L("  Applying transfer tuning commands:")
+        for line in deduped:
+            L(f"    {line}")
+
+        try:
+            out = self.conn.send_config_set(deduped, read_timeout=60)
+        except Exception as e:
+            L(f"  WARN: transfer tuning failed, continuing anyway: {e}")
+            return ""
+
+        tail = out.strip()[-500:]
+        L(f"  tuning output: {tail or '(empty)'}")
+        lower = out.lower()
+        if "% invalid" in lower or "% incomplete" in lower or "% ambiguous" in lower:
+            L("  WARN: one or more transfer tuning commands were not accepted; continuing")
+        return out
+
     def copy_image_from_http_to_flash(self, image_filename, source_url,
                                       expected_size=None, copy_vrf=None,
                                       source_interface=None,

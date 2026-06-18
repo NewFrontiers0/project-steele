@@ -233,6 +233,21 @@ class SwimStore:
                     self._log(job_id, f"fsck output:\n{fsck_out[-1200:]}")
                     self._set_progress(job_id, 9, "Flash filesystem check complete")
 
+                method = (transfer_method or "install-http").strip().lower()
+
+                def switch_log(line):
+                    self._log(job_id, f"  {line}")
+
+                self._set_stage(job_id, "optimizing_transfer", "Optimizing transfer settings")
+                self._set_progress(job_id, 10, "Optimizing transfer settings")
+                sw.prepare_swim_transfer(
+                    method,
+                    copy_vrf=copy_vrf,
+                    source_interface=source_interface,
+                    on_log=switch_log,
+                )
+                self._set_progress(job_id, 11, "Transfer settings ready")
+
                 def copy_progress(pct, message, transferred=None, total=None, protocol=None, track_transfer=True):
                     protocol_label = protocol or {
                         "install-http": "HTTP",
@@ -254,10 +269,6 @@ class SwimStore:
                         )
                     self._set_progress(job_id, 5 + int(pct * 0.55), message)
 
-                def switch_log(line):
-                    self._log(job_id, f"  {line}")
-
-                method = (transfer_method or "install-http").strip().lower()
                 install_started_directly = False
                 if method == "install-http":
                     if not app_base_url:

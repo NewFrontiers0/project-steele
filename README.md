@@ -169,6 +169,8 @@ HTTP firmware serving uses a named streaming profile. The default `balanced` pro
 
 During TFTP, SCP, FTP, HTTP copy, and direct HTTP transfers, the app logs byte progress and updates both the overall SWIM progress and the per-switch download bar while the image is transferring. Direct install keeps the SSH command session attached and streams IOS-XE install output until the reload starts or the command fails. If FTP starts but no bytes move for 5 minutes, SWIM aborts the stalled copy so the job can fail cleanly instead of hanging indefinitely.
 
+Before the image transfer starts, SWIM applies best-effort switch-side transfer tuning as part of the pre-check flow. It configures the selected protocol's source interface when supplied, sets FTP active/passive mode for FTP transfers, enables TCP path-MTU discovery for TCP-based transfers, and enables SSH bulk mode for SCP. Unsupported tuning commands are written to the per-switch log as warnings and the job continues. Set `SWIM_ENABLE_TCP_PMTUD=0` or `SWIM_ENABLE_SSH_BULK_MODE=0` in `/opt/project-steele/.env` if a platform dislikes either optimization.
+
 SWIM runs `fsck flash:` before the image transfer by default. This can be disabled from the SWIM page, but leaving it enabled is useful when transfers fail after the first small chunk because that often points to flash filesystem trouble.
 
 For switches that use a management VRF, set **Copy VRF** to the management VRF name, commonly `Mgmt-vrf`, and set **Transfer source interface** to the management SVI or interface. The switch must have a route from that VRF/interface to the app host on the chosen transfer ports.
