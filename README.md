@@ -161,13 +161,13 @@ Use **Tools -> CLI** to open a dedicated SSH command page. Enter one or more swi
 
 ### SWIM
 
-Use **Tools -> SWIM** for single-switch firmware management. Pick one of the downloaded `cat9k*.bin` firmware images, choose a transfer method, enter the switch IP plus SSH credentials, and start the upgrade. Firmware images are sorted newest-first. SWIM warns before downgrades/reinstalls, but you can run one intentionally by enabling **Allow downgrade or reinstall**. The backend follows IOS-XE install-mode workflow: MD5 check, switch-initiated copy from the app to flash, flash verification, inactive-package cleanup, `install add ... activate commit`, reload monitoring, reconnect, and final install commit.
+Use **Tools -> SWIM** for firmware management on one or more switches. Pick one of the downloaded `cat9k*.bin` firmware images, choose a transfer method, enter one switch IP/hostname per line with SSH credentials, and start the upgrade. Firmware images are sorted newest-first. Each switch runs as its own SWIM job, so the page shows per-switch status cards, a batch progress bar, a dedicated image download bar, and selectable logs. SWIM warns before downgrades/reinstalls, but you can run one intentionally by enabling **Allow downgrade or reinstall**. The backend follows IOS-XE install-mode workflow: MD5 check, switch-initiated copy from the app to flash, flash verification, inactive-package cleanup, `install add ... activate commit`, reload monitoring, reconnect, and final install commit.
 
 SWIM now defaults to **Direct install HTTP** because HTTP/FTP/SCP copies to `flash:` can fail after the first data window on some IOS-XE switches. Direct install sends `install add file http://...` first, then `install activate commit prompt-level none` after the add phase succeeds, letting the IOS-XE install subsystem pull and process the remote image instead of staging the whole `.bin` with a separate copy command first. Before IOS-XE install commands, SWIM saves the running config because install mode refuses to proceed when the system configuration is modified. TFTP, SCP, FTP active/passive, and HTTP copy remain selectable fallbacks. TFTP uses UDP/69, FTP uses TCP/2121 for control, passive FTP uses TCP/30000-30009 by default, and HTTP uses TCP/9000 by default with byte-range support for IOS-XE download clients.
 
 HTTP firmware serving uses a named streaming profile. The default `balanced` profile now uses a short 256 KB slow-start phase, then accelerates to 8 KB writes with an intermediate MSS, a bounded send buffer, and TCP_NOTSENT_LOWAT where Linux supports it. This avoids both the original immediate VM burst that IOS-XE rejected and the aggressive profile that could make package verification fail after download. If a switch regresses, set `SWIM_HTTP_PROFILE=safe` in `/opt/project-steele/.env` to roll back to the original 512-byte / 5 ms profile, then restart the service. Use `SWIM_HTTP_PROFILE=fast` only on clean lab networks. Use `SWIM_HTTP_PROFILE=custom` if you want `SWIM_HTTP_CHUNK_BYTES`, `SWIM_HTTP_CHUNK_DELAY_MS`, `SWIM_HTTP_ACCELERATE_AFTER_BYTES`, `SWIM_HTTP_ACCELERATED_CHUNK_BYTES`, `SWIM_HTTP_ACCELERATED_CHUNK_DELAY_MS`, `SWIM_HTTP_INITIAL_DELAY_MS`, `SWIM_HTTP_TCP_MAXSEG`, `SWIM_HTTP_SNDBUF_BYTES`, and `SWIM_HTTP_TCP_NOTSENT_LOWAT` to be read directly.
 
-During TFTP, SCP, FTP, and direct HTTP transfers, the app logs byte progress and updates the SWIM progress bar while the image is transferring. Direct install keeps the SSH command session attached and streams IOS-XE install output until the reload starts or the command fails. If FTP starts but no bytes move for 5 minutes, SWIM aborts the stalled copy so the job can fail cleanly instead of hanging indefinitely.
+During TFTP, SCP, FTP, HTTP copy, and direct HTTP transfers, the app logs byte progress and updates both the overall SWIM progress and the per-switch download bar while the image is transferring. Direct install keeps the SSH command session attached and streams IOS-XE install output until the reload starts or the command fails. If FTP starts but no bytes move for 5 minutes, SWIM aborts the stalled copy so the job can fail cleanly instead of hanging indefinitely.
 
 SWIM runs `fsck flash:` before the image transfer by default. This can be disabled from the SWIM page, but leaving it enabled is useful when transfers fail after the first small chunk because that often points to flash filesystem trouble.
 
@@ -211,6 +211,7 @@ Use **Tools -> Latency** to run a continuous parallel latency test from the proj
 | POST   | `/api/firmware/downloads/rescan` | Rescan the firmware repository for cat9k*.bin files |
 | POST   | `/api/cli/run`     | Run CLI command(s) on one or more switches over SSH |
 | POST   | `/api/swim/upgrade` | Start a single-switch SWIM firmware upgrade        |
+| POST   | `/api/swim/upgrades` | Start SWIM firmware upgrades for one or more switches |
 | GET    | `/api/swim/upgrade/{id}` | Poll SWIM upgrade status, progress, and log output |
 | GET    | `/api/latency/targets` | List the local gateway/global latency targets |
 | POST   | `/api/latency/run` | Run a parallel latency probe across all targets |
@@ -227,7 +228,7 @@ meraki-onboarder-bulk/
   main.py            FastAPI app — endpoints
   jobs.py            Job store, thread pool, stage runner
   firmware_downloads.py  Background firmware URL download tracker
-  swim.py            Single-switch SWIM firmware upgrade jobs
+  swim.py            SWIM firmware upgrade jobs
   swim_ftp_server.py  Read-only FTP server for SWIM image pulls
   swim_file_server.py  Dedicated plain HTTP server for SWIM image pulls
   profiles.py        Local username/password profiles and session tokens

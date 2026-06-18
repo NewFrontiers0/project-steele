@@ -130,6 +130,20 @@ class SwimUpgradeRequest(BaseModel):
     allow_downgrade: bool = False
 
 
+class SwimBatchUpgradeRequest(BaseModel):
+    hosts: List[str] = Field(..., min_length=1, max_length=25)
+    username: str = Field(..., min_length=1, max_length=255)
+    password: str = Field(..., min_length=1, max_length=255)
+    image_filename: str = Field(..., min_length=1, max_length=255)
+    secret: Optional[str] = Field(default=None, max_length=255)
+    app_base_url: Optional[str] = Field(default=None, max_length=2048)
+    copy_vrf: Optional[str] = Field(default=None, max_length=255)
+    source_interface: Optional[str] = Field(default=None, max_length=255)
+    transfer_method: Literal["install-http", "tftp", "ftp", "ftp-active", "ftp-passive", "http", "scp"] = "install-http"
+    repair_flash: bool = True
+    allow_downgrade: bool = False
+
+
 class RunResponse(BaseModel):
     run_id: str
 
@@ -518,6 +532,22 @@ def run_latency(
     return run_latency_test()
 
 
+def _start_swim_job(host: str, req):
+    return swim_store.start_upgrade(
+        host,
+        req.username,
+        req.password,
+        req.secret,
+        req.image_filename,
+        req.app_base_url,
+        req.copy_vrf,
+        req.source_interface,
+        req.transfer_method,
+        req.repair_flash,
+        req.allow_downgrade,
+    )
+
+
 @app.post("/api/swim/upgrade")
 def start_swim_upgrade(
     req: SwimUpgradeRequest,
@@ -525,22 +555,44 @@ def start_swim_upgrade(
     _org_id: str = Depends(_get_org_id),
 ):
     try:
-        job = swim_store.start_upgrade(
-            req.host,
-            req.username,
-            req.password,
-            req.secret,
-            req.image_filename,
-            req.app_base_url,
-            req.copy_vrf,
-            req.source_interface,
-            req.transfer_method,
-            req.repair_flash,
-            req.allow_downgrade,
-        )
+        job = _start_swim_job(req.host, req)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     return swim_store.serialize(job)
+
+
+@app.post("/api/swim/upgrades")
+def start_swim_upgrades(
+    req: SwimBatchUpgradeRequest,
+    _api_key: str = Depends(_get_api_key),
+    _org_id: str = Depends(_get_org_id),
+):
+    hosts: List[str] = []
+    seen = set()
+    for raw_host in req.hosts:
+        host = (raw_host or "").strip()
+        if not host:
+            continue
+        if len(host) > 255:
+            raise HTTPException(status_code=400, detail=f"Switch host is too long: {host[:40]}")
+        key = host.lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        hosts.append(host)
+    if not hosts:
+        raise HTTPException(status_code=400, detail="Enter at least one switch IP or hostname")
+
+    try:
+        jobs = [_start_swim_job(host, req) for host in hosts]
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    serialized = [swim_store.serialize(job) for job in jobs]
+    return {
+        "ok": True,
+        "job_ids": [job["id"] for job in serialized],
+        "jobs": serialized,
+    }
 
 
 @app.get("/api/swim/upgrade/{job_id}")

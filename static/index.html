@@ -51,7 +51,9 @@
   td input, td select { padding:6px 9px; font-size:12px; }
   .pill { display:inline-block; padding:3px 10px; border-radius:12px; font-size:11px; font-weight:500; text-transform:uppercase; letter-spacing:0.3px; }
   .pill.pending { background:#f0f2f5; color:#5a6878; }
+  .pill.queued { background:#f0f2f5; color:#5a6878; }
   .pill.running { background:#fef4e6; color:#a96a00; }
+  .pill.done { background:#e6f7ed; color:#1a7e3e; }
   .pill.precheck_done, .pill.enable_done { background:#eef4ff; color:#1858c4; }
   .pill.needs_upgrade { background:#fef4e6; color:#a96a00; }
   .pill.needs_prereq_config { background:#eef4ff; color:#1858c4; }
@@ -100,6 +102,24 @@
   .download-empty { color:#5a6878; font-size:12px; line-height:1.45; padding:12px 14px; }
   .page-head { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; margin-bottom:18px; }
   .terminal-output { min-height:260px; background:#0e1620; color:#e3e7ec; border-radius:6px; padding:14px 16px; overflow:auto; white-space:pre-wrap; font-family:'SF Mono',Menlo,monospace; font-size:12px; line-height:1.55; border:1px solid #1f3044; }
+  .swim-hosts textarea { min-height:76px; }
+  .swim-job-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:12px; margin:16px 0; }
+  .swim-job-card { border:1px solid #e3e7ec; border-radius:8px; padding:14px; background:#fff; display:flex; flex-direction:column; gap:12px; }
+  .swim-job-card.selected { border-color:#7aa3d6; box-shadow:0 0 0 2px rgba(31,111,235,0.08); }
+  .swim-job-head { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
+  .swim-job-host { font-size:15px; font-weight:600; color:#0e2747; word-break:break-word; }
+  .swim-job-sub { font-size:11px; color:#5a6878; margin-top:2px; word-break:break-word; }
+  .swim-job-message { font-size:12px; color:#5a6878; min-height:18px; word-break:break-word; }
+  .swim-meter-head { display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:11px; color:#5a6878; }
+  .swim-meter-value { color:#0e2747; font-weight:500; text-align:right; }
+  .swim-meter { height:7px; background:#e3e7ec; border-radius:999px; overflow:hidden; }
+  .swim-meter-fill { height:100%; width:0%; background:#1f6feb; transition:width 0.3s ease, background 0.2s ease; }
+  .swim-meter-fill.done { background:#1a7e3e; }
+  .swim-meter-fill.failed { background:#b3261e; }
+  .swim-meter-fill.waiting { background:#c4ccd5; }
+  .swim-meter-fill.transfer { background:#0f8b8d; }
+  .swim-job-actions { display:flex; justify-content:flex-end; }
+  .swim-log-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:10px 0 8px; color:#5a6878; font-size:12px; }
   .latency-summary { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; }
   .latency-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:12px; }
   .latency-tile { border:1px solid #e3e7ec; border-radius:8px; background:#fff; padding:14px; display:flex; flex-direction:column; gap:10px; min-height:132px; }
@@ -135,7 +155,7 @@
   <div style="background:#fff; border-radius:8px; padding:32px; width:460px; max-width:90vw; box-shadow:0 20px 60px rgba(0,0,0,0.3);">
     <div style="display:flex; align-items:baseline; gap:8px; margin-bottom:8px;">
       <div style="font-size:22px; font-weight:600; color:#0e2747;">project-steele</div>
-      <div id="loginVersion" style="font-size:11px; color:#8896a8; font-weight:500;">v1.1.2</div>
+      <div id="loginVersion" style="font-size:11px; color:#8896a8; font-weight:500;">v1.2.0</div>
     </div>
     <div style="font-size:13px; color:#5a6878; margin-bottom:20px;">Sign in with a project-steele profile. The dashboard API key stays linked to the profile.</div>
     <div class="auth-tabs">
@@ -185,7 +205,7 @@
 
 <div class="topbar">
   <div class="topbar-left">
-    <div class="brand">project-steele <span id="appVersion" class="app-version">v1.1.2</span></div>
+    <div class="brand">project-steele <span id="appVersion" class="app-version">v1.2.0</span></div>
   </div>
   <div class="topbar-actions">
     <div id="orgPicker" class="org-picker hidden">
@@ -361,7 +381,7 @@
   <div class="card">
     <h2>Firmware upgrade</h2>
     <div class="grid3">
-      <div><label>Switch IP or hostname</label><input id="swimHost" placeholder="switch.example.net" /></div>
+      <div class="swim-hosts"><label>Switch IPs or hostnames</label><textarea id="swimHosts" spellcheck="false" placeholder="switch-a.example.net&#10;switch-b.example.net"></textarea></div>
       <div><label>Username</label><input id="swimUser" value="admin" autocomplete="username" /></div>
       <div><label>Password</label><input id="swimPw" type="password" autocomplete="current-password" /></div>
     </div>
@@ -395,6 +415,11 @@
     </div>
     <div style="height:6px; background:#e3e7ec; border-radius:3px; overflow:hidden; margin-bottom:14px;">
       <div id="swimProgressBar" style="height:100%; width:0%; background:#1f6feb; transition:width 0.3s;"></div>
+    </div>
+    <div id="swimJobCards" class="swim-job-grid"></div>
+    <div class="swim-log-head">
+      <span id="swimLogTitle">Log</span>
+      <span id="swimLogHint">Start SWIM to see per-switch output.</span>
     </div>
     <pre id="swimLog" class="terminal-output">SWIM output will appear here.</pre>
   </div>
@@ -436,8 +461,9 @@ let firmwareDownloadPoll = null;
 let swimPollTimer = null;
 let latencyRefreshTimer = null;
 let latencyRunning = false;
-let swimJobId = null;
-let lastSwimJob = null;
+let swimJobIds = [];
+let lastSwimJobs = [];
+let selectedSwimJobId = null;
 let firmwareDownloadsDismissed = false;
 let firmwareDownloadsPinnedOpen = false;
 let runId = null;
@@ -766,7 +792,7 @@ function showSwimPage() {
   $('mainPage').classList.add('hidden');
   $('swimPage').classList.remove('hidden');
   loadSwimImages();
-  $('swimHost').focus();
+  $('swimHosts').focus();
 }
 
 function showLatencyPage() {
@@ -906,32 +932,167 @@ async function loadSwimImages() {
   }
 }
 
-function renderSwimJob(job) {
-  lastSwimJob = job;
-  const statusText = job.progress_message || job.stage || job.status;
-  $('swimStatus').textContent = `${job.status.toUpperCase()} - ${statusText}`;
-  $('swimProgressText').textContent = `${job.progress || 0}%`;
-  $('swimProgressBar').style.width = `${job.progress || 0}%`;
-  $('swimProgressBar').style.background = job.status === 'failed' ? '#b3261e' : (job.status === 'done' ? '#1a7e3e' : '#1f6feb');
-  $('swimLog').textContent = (job.log && job.log.length)
-    ? job.log.join('\n')
-    : 'SWIM job started...';
+function parseSwimHosts(value) {
+  return parseCliHosts(value);
+}
+
+function swimHostCountLabel(count) {
+  return count === 1 ? '1 switch' : `${count} switches`;
+}
+
+function clampPct(value) {
+  return Math.max(0, Math.min(100, Number(value || 0)));
+}
+
+function swimFillClass(job, transfer = false) {
+  if (job.status === 'failed' || job.transfer_status === 'failed') return 'failed';
+  if (job.status === 'done' || job.transfer_status === 'complete') return 'done';
+  if (transfer) {
+    if (!job.transfer_protocol || job.transfer_status === 'idle') return 'waiting';
+    return 'transfer';
+  }
+  return '';
+}
+
+function swimTransferText(job) {
+  if (!job.transfer_protocol || job.transfer_status === 'idle') return 'Waiting for image transfer';
+  const sent = formatBytes(job.transfer_transferred_bytes || 0);
+  const total = job.transfer_total_bytes ? formatBytes(job.transfer_total_bytes) : '';
+  const bytes = total ? `${sent} / ${total}` : sent;
+  const state = job.transfer_status === 'stalled' ? 'stalled' : job.transfer_status;
+  return `${job.transfer_protocol} ${state} - ${bytes}`;
+}
+
+function swimAggregate(jobs) {
+  const total = jobs.length;
+  const done = jobs.filter(job => job.status === 'done').length;
+  const failed = jobs.filter(job => job.status === 'failed').length;
+  const running = jobs.filter(job => job.status === 'running').length;
+  const queued = jobs.filter(job => job.status === 'queued').length;
+  const avgProgress = total
+    ? Math.round(jobs.reduce((sum, job) => sum + clampPct(job.progress), 0) / total)
+    : 0;
+  return { total, done, failed, running, queued, avgProgress };
+}
+
+function renderSwimJobCards(jobs) {
+  const cards = $('swimJobCards');
+  if (!jobs.length) {
+    cards.innerHTML = '';
+    return;
+  }
+  if (!selectedSwimJobId || !jobs.some(job => job.id === selectedSwimJobId)) {
+    selectedSwimJobId = jobs[0].id;
+  }
+  cards.innerHTML = jobs.map(job => {
+    const progress = clampPct(job.progress);
+    const transferProgress = clampPct(job.transfer_progress || (job.status === 'done' ? 100 : 0));
+    const selected = job.id === selectedSwimJobId ? ' selected' : '';
+    const statusText = (job.status || 'queued').toUpperCase();
+    const message = job.error || job.progress_message || job.stage || 'Queued';
+    const transferText = swimTransferText(job);
+    return `
+      <div class="swim-job-card${selected}" data-swim-card-id="${escapeHtml(job.id)}">
+        <div class="swim-job-head">
+          <div>
+            <div class="swim-job-host">${escapeHtml(job.host || job.id)}</div>
+            <div class="swim-job-sub">${escapeHtml(job.image_filename || '')}</div>
+          </div>
+          <span class="pill ${escapeHtml(job.status || 'pending')}">${escapeHtml(statusText)}</span>
+        </div>
+        <div class="swim-job-message">${escapeHtml(message)}</div>
+        <div>
+          <div class="swim-meter-head"><span>Overall</span><span class="swim-meter-value">${progress}%</span></div>
+          <div class="swim-meter"><div class="swim-meter-fill ${swimFillClass(job)}" style="width:${progress}%;"></div></div>
+        </div>
+        <div>
+          <div class="swim-meter-head"><span>Download</span><span class="swim-meter-value">${escapeHtml(transferText)}</span></div>
+          <div class="swim-meter"><div class="swim-meter-fill ${swimFillClass(job, true)}" style="width:${transferProgress}%;"></div></div>
+        </div>
+        <div class="swim-job-actions">
+          <button class="secondary" data-swim-job-id="${escapeHtml(job.id)}">View log</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+  cards.querySelectorAll('[data-swim-job-id]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      selectedSwimJobId = btn.getAttribute('data-swim-job-id');
+      renderSwimJobs(lastSwimJobs);
+    });
+  });
+}
+
+function renderSwimSelectedLog(jobs) {
+  const selected = jobs.find(job => job.id === selectedSwimJobId) || jobs[0];
+  if (!selected) {
+    $('swimLogTitle').textContent = 'Log';
+    $('swimLogHint').textContent = 'Start SWIM to see per-switch output.';
+    $('swimLog').textContent = 'SWIM output will appear here.';
+    $('btnSwimDownloadLog').disabled = true;
+    return;
+  }
+  const text = selected.log && selected.log.length ? selected.log.join('\n') : 'SWIM job started...';
+  $('swimLogTitle').textContent = `Log - ${selected.host || selected.id}`;
+  $('swimLogHint').textContent = jobs.length > 1 ? `${jobs.length} jobs in this batch` : selected.id;
+  $('swimLog').textContent = text;
   $('swimLog').scrollTop = $('swimLog').scrollHeight;
-  $('btnSwimDownloadLog').disabled = !($('swimLog').textContent || '').trim();
-  if (job.error) showSwimErr(job.error);
+  $('btnSwimDownloadLog').disabled = !text.trim();
+}
+
+function renderSwimJobs(jobs) {
+  lastSwimJobs = Array.isArray(jobs) ? jobs : [];
+  const aggregate = swimAggregate(lastSwimJobs);
+  if (!aggregate.total) {
+    $('swimStatus').textContent = 'No SWIM job running.';
+    $('swimProgressText').textContent = '0%';
+    $('swimProgressBar').style.width = '0%';
+    $('swimProgressBar').style.background = '#1f6feb';
+    renderSwimJobCards([]);
+    renderSwimSelectedLog([]);
+    return;
+  }
+  const activeParts = [];
+  if (aggregate.running) activeParts.push(`${aggregate.running} running`);
+  if (aggregate.queued) activeParts.push(`${aggregate.queued} queued`);
+  if (aggregate.done) activeParts.push(`${aggregate.done} done`);
+  if (aggregate.failed) activeParts.push(`${aggregate.failed} failed`);
+  $('swimStatus').textContent = `BATCH - ${activeParts.join(', ')}`;
+  $('swimProgressText').textContent = `${aggregate.avgProgress}%`;
+  $('swimProgressBar').style.width = `${aggregate.avgProgress}%`;
+  $('swimProgressBar').style.background = aggregate.failed
+    ? '#b3261e'
+    : (aggregate.done === aggregate.total ? '#1a7e3e' : '#1f6feb');
+  renderSwimJobCards(lastSwimJobs);
+  renderSwimSelectedLog(lastSwimJobs);
+}
+
+function renderSwimJob(job) {
+  renderSwimJobs([job]);
 }
 
 function downloadSwimLog() {
-  const text = ($('swimLog').textContent || '').trim();
-  if (!text) return;
-  const host = lastSwimJob && lastSwimJob.host ? lastSwimJob.host : $('swimHost').value.trim() || 'switch';
-  const jobId = lastSwimJob && lastSwimJob.id ? lastSwimJob.id : 'swim';
+  const jobs = lastSwimJobs.length ? lastSwimJobs : [];
+  const text = jobs.length
+    ? jobs.map(job => [
+        `===== ${job.host || job.id} (${job.status || 'unknown'}) =====`,
+        `Job: ${job.id || ''}`,
+        `Image: ${job.image_filename || ''}`,
+        `Progress: ${job.progress || 0}%`,
+        `Transfer: ${swimTransferText(job)}`,
+        '',
+        (job.log && job.log.length ? job.log.join('\n') : 'No log lines recorded.'),
+        '',
+      ].join('\n')).join('\n')
+    : ($('swimLog').textContent || '').trim();
+  if (!text.trim()) return;
+  const host = jobs.length === 1 ? (jobs[0].host || 'switch') : 'batch';
+  const jobId = jobs.length === 1 ? (jobs[0].id || 'swim') : 'swim-batch';
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const filename = `project-steele-swim-${jobId}-${host}-${stamp}.log`.replace(/[^A-Za-z0-9._-]/g, '_');
   const body = [
     'project-steele SWIM log',
-    `Job: ${jobId}`,
-    `Switch: ${host}`,
+    `Jobs: ${jobs.length || 1}`,
     `Downloaded: ${new Date().toISOString()}`,
     '',
     text,
@@ -948,12 +1109,27 @@ function downloadSwimLog() {
   URL.revokeObjectURL(url);
 }
 
-async function pollSwimJob() {
-  if (!swimJobId) return;
+async function pollSwimJobs() {
+  if (!swimJobIds.length) return;
   try {
-    const job = await api(`/api/swim/upgrade/${swimJobId}`);
-    renderSwimJob(job);
-    if (job.status === 'done' || job.status === 'failed') {
+    const jobs = await Promise.all(swimJobIds.map(async jobId => {
+      try {
+        return await api(`/api/swim/upgrade/${jobId}`);
+      } catch (e) {
+        return {
+          id: jobId,
+          host: jobId,
+          status: 'failed',
+          progress: 0,
+          progress_message: 'Could not poll job',
+          error: e.message,
+          log: [`Could not poll SWIM job ${jobId}: ${e.message}`],
+        };
+      }
+    }));
+    renderSwimJobs(jobs);
+    const terminal = jobs.every(job => job.status === 'done' || job.status === 'failed');
+    if (terminal) {
       if (swimPollTimer) { clearInterval(swimPollTimer); swimPollTimer = null; }
       $('btnSwimStart').disabled = false;
       $('btnSwimStart').textContent = 'Start SWIM upgrade';
@@ -965,7 +1141,7 @@ async function pollSwimJob() {
 
 async function startSwimUpgrade() {
   clearSwimErr();
-  const host = $('swimHost').value.trim();
+  const hosts = parseSwimHosts($('swimHosts').value);
   const username = $('swimUser').value.trim();
   const password = $('swimPw').value;
   const image = $('swimImage').value;
@@ -974,22 +1150,23 @@ async function startSwimUpgrade() {
   const sourceInterface = $('swimSourceInterface').value.trim();
   const repairFlash = $('swimRepairFlash').checked;
   const allowDowngrade = $('swimAllowDowngrade').checked;
-  if (!host) return showSwimErr('Enter a switch IP or hostname');
+  if (!hosts.length) return showSwimErr('Enter at least one switch IP or hostname');
   if (!username) return showSwimErr('Enter a username');
   if (!password) return showSwimErr('Enter a password');
   if (!image) return showSwimErr('Select a downloaded firmware image');
 
   $('btnSwimStart').disabled = true;
   $('btnSwimStart').textContent = 'Starting...';
-  $('swimStatus').textContent = `Starting SWIM job for ${host}`;
+  $('swimStatus').textContent = `Starting SWIM jobs for ${swimHostCountLabel(hosts.length)}`;
   $('swimProgressText').textContent = '0%';
   $('swimProgressBar').style.width = '0%';
   $('swimProgressBar').style.background = '#1f6feb';
   $('swimLog').textContent = 'Starting SWIM upgrade...';
+  $('swimJobCards').innerHTML = '';
   $('btnSwimDownloadLog').disabled = false;
   try {
-    const job = await api('/api/swim/upgrade', {
-      host,
+    const data = await api('/api/swim/upgrades', {
+      hosts,
       username,
       password,
       image_filename: image,
@@ -1000,12 +1177,14 @@ async function startSwimUpgrade() {
       repair_flash: repairFlash,
       allow_downgrade: allowDowngrade,
     });
-    swimJobId = job.id;
-    renderSwimJob(job);
+    const jobs = data.jobs || [];
+    swimJobIds = data.job_ids || jobs.map(job => job.id).filter(Boolean);
+    selectedSwimJobId = jobs.length ? jobs[0].id : null;
+    renderSwimJobs(jobs);
     $('btnSwimStart').textContent = 'SWIM running...';
     if (swimPollTimer) clearInterval(swimPollTimer);
-    swimPollTimer = setInterval(pollSwimJob, 2000);
-    pollSwimJob();
+    swimPollTimer = setInterval(pollSwimJobs, 2000);
+    pollSwimJobs();
   } catch (e) {
     $('btnSwimStart').disabled = false;
     $('btnSwimStart').textContent = 'Start SWIM upgrade';
@@ -1350,7 +1529,9 @@ $('logoutBtn').addEventListener('click', async () => {
   addRow(); addRow(); addRow();
   if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
   if (swimPollTimer) { clearInterval(swimPollTimer); swimPollTimer = null; }
-  swimJobId = null;
+  swimJobIds = [];
+  lastSwimJobs = [];
+  selectedSwimJobId = null;
   if (scanTimer) { clearInterval(scanTimer); scanTimer = null; }
   scanId = null;
   $('scanStatus').classList.add('hidden');

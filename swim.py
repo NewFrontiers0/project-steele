@@ -1,4 +1,4 @@
-"""Single-switch firmware management (SWIM) jobs."""
+"""Firmware management (SWIM) jobs."""
 from __future__ import annotations
 
 import hashlib
@@ -55,6 +55,14 @@ class SwimJob:
     progress_message: str = ""
     version: Optional[str] = None
     error: Optional[str] = None
+    transfer_protocol: Optional[str] = None
+    transfer_status: str = "idle"
+    transfer_progress: int = 0
+    transfer_transferred_bytes: int = 0
+    transfer_total_bytes: Optional[int] = None
+    transfer_message: str = ""
+    transfer_started_at: Optional[float] = None
+    transfer_updated_at: Optional[float] = None
     log: List[str] = field(default_factory=list)
     created_at: float = field(default_factory=time.time)
     started_at: Optional[float] = None
@@ -106,6 +114,32 @@ class SwimStore:
             job.progress = max(job.progress, max(0, min(100, int(pct))))
             job.progress_message = message
 
+    def _set_transfer_progress(self, job_id: str, protocol: str, pct: int,
+                               transferred: Optional[int] = None,
+                               total: Optional[int] = None,
+                               message: Optional[str] = None,
+                               status: Optional[str] = None):
+        pct = max(0, min(100, int(pct)))
+        total_value = int(total) if total is not None else None
+        if transferred is None and total_value is not None:
+            transferred = int(total_value * (pct / 100))
+        transferred_value = max(0, int(transferred or 0))
+        next_status = status or ("complete" if pct >= 100 else "running")
+        with self._lock:
+            job = self._jobs[job_id]
+            job.transfer_protocol = protocol
+            job.transfer_status = next_status
+            job.transfer_progress = max(job.transfer_progress, pct)
+            job.transfer_transferred_bytes = max(job.transfer_transferred_bytes, transferred_value)
+            if total_value is not None:
+                job.transfer_total_bytes = total_value
+            if message is not None:
+                job.transfer_message = message
+            now = time.time()
+            if job.transfer_started_at is None and next_status in {"starting", "running", "complete"}:
+                job.transfer_started_at = now
+            job.transfer_updated_at = now
+
     def _set_stage(self, job_id: str, stage: str, message: Optional[str] = None):
         with self._lock:
             job = self._jobs[job_id]
@@ -128,6 +162,8 @@ class SwimStore:
             job.stage = "failed"
             job.error = error
             job.progress_message = "Upgrade failed"
+            if job.transfer_status in {"starting", "running", "stalled"}:
+                job.transfer_status = "failed"
             job.finished_at = time.time()
         self._log(job_id, f"ERROR: {error}")
 
@@ -197,7 +233,25 @@ class SwimStore:
                     self._log(job_id, f"fsck output:\n{fsck_out[-1200:]}")
                     self._set_progress(job_id, 9, "Flash filesystem check complete")
 
-                def copy_progress(pct, message):
+                def copy_progress(pct, message, transferred=None, total=None, protocol=None, track_transfer=True):
+                    protocol_label = protocol or {
+                        "install-http": "HTTP",
+                        "http": "HTTP",
+                        "tftp": "TFTP",
+                        "ftp": "FTP",
+                        "ftp-active": "FTP",
+                        "ftp-passive": "FTP",
+                        "scp": "SCP",
+                    }.get(method, "Transfer")
+                    if track_transfer:
+                        self._set_transfer_progress(
+                            job_id,
+                            protocol_label,
+                            pct,
+                            transferred=transferred,
+                            total=total or size_bytes,
+                            message=message,
+                        )
                     self._set_progress(job_id, 5 + int(pct * 0.55), message)
 
                 def switch_log(line):
@@ -229,6 +283,14 @@ class SwimStore:
                         if event == "profile":
                             self._log(job_id, f"  HTTP serving profile: {detail}")
                         if event == "progress":
+                            self._set_transfer_progress(
+                                job_id,
+                                "HTTP",
+                                pct,
+                                transferred=position,
+                                total=total,
+                                message=f"HTTP {position_label}/{total_label}",
+                            )
                             http_state["started"] = True
                             now = time.time()
                             if pct != http_state["last_pct"] and (
@@ -243,10 +305,38 @@ class SwimStore:
                                 )
                         elif event == "complete" and not http_state["complete"]:
                             http_state["complete"] = True
+                            self._set_transfer_progress(
+                                job_id,
+                                "HTTP",
+                                100,
+                                transferred=total,
+                                total=total,
+                                message=f"HTTP {total_label}/{total_label}",
+                                status="complete",
+                            )
                             self._log(job_id, f"  HTTP file request complete: {detail}")
                         elif event == "closed":
+                            if not http_state["complete"]:
+                                self._set_transfer_progress(
+                                    job_id,
+                                    "HTTP",
+                                    pct,
+                                    transferred=position,
+                                    total=total,
+                                    message=f"HTTP closed at {position_label}/{total_label}",
+                                    status="stalled",
+                                )
                             self._log(job_id, f"  HTTP client closed request at {position_label}: {detail}")
                         elif event == "error":
+                            self._set_transfer_progress(
+                                job_id,
+                                "HTTP",
+                                pct,
+                                transferred=position,
+                                total=total,
+                                message=f"HTTP error at {position_label}/{total_label}",
+                                status="failed",
+                            )
                             self._log(job_id, f"  HTTP file request error: {detail}")
 
                     self._set_stage(job_id, "installing", "Preparing direct remote install")
@@ -332,7 +422,17 @@ class SwimStore:
                             self._log(job_id, f"  TFTP transfer complete: {sent_label}/{total_label} sent")
                         elif event == "closed" and not tftp_state["complete"]:
                             self._log(job_id, f"  TFTP transfer ended early: {sent_label}/{total_label} sent")
-                        copy_progress(pct, f"TFTP {sent_label}/{total_label}")
+                        transfer_status = "complete" if event == "complete" else ("stalled" if event == "closed" else None)
+                        self._set_transfer_progress(
+                            job_id,
+                            "TFTP",
+                            pct,
+                            transferred=sent,
+                            total=total,
+                            message=f"TFTP {sent_label}/{total_label}",
+                            status=transfer_status,
+                        )
+                        copy_progress(pct, f"TFTP {sent_label}/{total_label}", sent, total, "TFTP", track_transfer=False)
 
                         now = time.time()
                         should_log = (
@@ -395,7 +495,17 @@ class SwimStore:
                         elif event == "closed" and not ftp_state["complete"]:
                             ftp_state["complete"] = True
                             self._log(job_id, f"  FTP transfer ended early: {sent_label}/{total_label} sent")
-                        copy_progress(pct, f"FTP {sent_label}/{total_label}")
+                        transfer_status = "complete" if event == "complete" else ("stalled" if event == "closed" else None)
+                        self._set_transfer_progress(
+                            job_id,
+                            "FTP",
+                            pct,
+                            transferred=sent,
+                            total=total,
+                            message=f"FTP {sent_label}/{total_label}",
+                            status=transfer_status,
+                        )
+                        copy_progress(pct, f"FTP {sent_label}/{total_label}", sent, total, "FTP", track_transfer=False)
 
                         now = time.time()
                         should_log = (
