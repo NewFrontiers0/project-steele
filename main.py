@@ -642,6 +642,17 @@ def list_networks(
         raise HTTPException(status_code=_meraki_error_status(e), detail=str(e))
 
 
+@app.get("/api/organization/overview")
+def organization_overview(
+    api_key: str = Depends(_get_api_key),
+    org_id: str = Depends(_get_org_id),
+):
+    try:
+        return MerakiClient(api_key).organization_overview(org_id)
+    except MerakiError as e:
+        raise HTTPException(status_code=_meraki_error_status(e), detail=str(e))
+
+
 @app.post("/api/scan")
 def start_scan(req: ScanRequest):
     try:

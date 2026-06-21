@@ -3,8 +3,11 @@
 <head>
 <meta charset="utf-8" />
 <title>project-steele</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-  body { margin:0; font-family:'Inter','Helvetica Neue',Helvetica,Arial,sans-serif; color:#1a2433; background:#f5f7f9; }
+  body { margin:0; font-family:'IBM Plex Sans','Aptos','Helvetica Neue',Helvetica,Arial,sans-serif; color:#1a2433; background:#f5f7f9; }
   .topbar { background:#0e2747; padding:14px 28px; color:#fff; display:flex; align-items:center; gap:14px; }
   .topbar-left { display:flex; align-items:center; gap:16px; min-width:0; }
   .brand { display:flex; align-items:baseline; gap:8px; font-size:18px; }
@@ -136,6 +139,36 @@
   .latency-tile.ok .latency-fill { background:#d08a00; }
   .latency-tile.slow .latency-fill, .latency-tile.failed .latency-fill { background:#b3261e; }
   .latency-tile.failed .latency-ms { color:#b3261e; font-size:18px; line-height:1.2; }
+  .overview-actions { display:flex; align-items:center; justify-content:flex-end; gap:8px; }
+  .overview-hero { display:grid; grid-template-columns:1fr auto; gap:18px; align-items:center; border:1px solid #d7e3f2; border-radius:8px; padding:20px; margin-bottom:18px; background:#f8fbff; }
+  .overview-hero.healthy { border-color:#bfe6cf; background:#f4fbf6; }
+  .overview-hero.attention { border-color:#fbd99a; background:#fffaf0; }
+  .overview-hero.risk { border-color:#f5c2c0; background:#fff7f6; }
+  .overview-kicker { color:#5a6878; font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:0.3px; margin-bottom:6px; }
+  .overview-hero h2 { margin:0 0 8px; color:#0e2747; font-size:24px; font-weight:600; }
+  .overview-notes { color:#5a6878; font-size:13px; line-height:1.5; }
+  .overview-score { min-width:112px; border-radius:8px; padding:16px; background:#fff; border:1px solid #e3e7ec; text-align:center; box-shadow:0 8px 24px rgba(14,39,71,0.08); }
+  .overview-score .score { display:block; color:#0e2747; font-size:36px; font-weight:700; line-height:1; }
+  .overview-score .label { display:block; color:#5a6878; font-size:12px; margin-top:6px; }
+  .overview-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+  .overview-panel { background:#fff; border:1px solid #e3e7ec; border-radius:8px; padding:18px; min-width:0; }
+  .overview-panel h2 { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:0 0 12px; font-size:16px; font-weight:600; color:#0e2747; }
+  .overview-panel-sub { color:#5a6878; font-size:12px; margin:-4px 0 14px; }
+  .overview-bars { display:grid; gap:9px; margin-bottom:14px; }
+  .overview-bar-row { display:grid; grid-template-columns:minmax(94px,1fr) minmax(120px,2fr) 42px; gap:10px; align-items:center; color:#5a6878; font-size:12px; }
+  .overview-bar-track { height:7px; border-radius:999px; overflow:hidden; background:#e3e7ec; }
+  .overview-bar-fill { height:100%; background:#1f6feb; }
+  .overview-bar-fill.good { background:#1a7e3e; }
+  .overview-bar-fill.warn { background:#d08a00; }
+  .overview-bar-fill.bad { background:#b3261e; }
+  .overview-list { display:grid; gap:8px; }
+  .overview-row { display:grid; grid-template-columns:1fr auto; gap:12px; border-top:1px solid #eef1f5; padding-top:9px; color:#5a6878; font-size:12px; min-width:0; }
+  .overview-row:first-child { border-top:none; padding-top:0; }
+  .overview-row strong { display:block; color:#1a2433; font-size:13px; font-weight:600; margin-bottom:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .overview-row-meta { text-align:right; color:#8896a8; white-space:nowrap; }
+  .overview-empty { color:#5a6878; font-size:12px; line-height:1.45; padding:10px 0; }
+  .overview-warning { background:#fef4e6; border:1px solid #fbd99a; color:#7a4e08; border-radius:8px; padding:12px 14px; margin-bottom:18px; font-size:12px; line-height:1.45; }
+  .overview-warning strong { color:#5e3b06; }
   @keyframes download-indeterminate {
     0% { transform:translateX(-110%); }
     100% { transform:translateX(280%); }
@@ -146,6 +179,9 @@
     .topbar-actions { margin-left:0; }
     .org-picker { flex:1 1 100%; align-items:flex-start; flex-direction:column; gap:5px; }
     .org-picker select { width:100%; max-width:none; }
+    .overview-hero, .overview-grid { grid-template-columns:1fr; }
+    .overview-score { text-align:left; }
+    .overview-bar-row { grid-template-columns:1fr; gap:5px; }
   }
 </style>
 </head>
@@ -155,7 +191,7 @@
   <div style="background:#fff; border-radius:8px; padding:32px; width:460px; max-width:90vw; box-shadow:0 20px 60px rgba(0,0,0,0.3);">
     <div style="display:flex; align-items:baseline; gap:8px; margin-bottom:8px;">
       <div style="font-size:22px; font-weight:600; color:#0e2747;">project-steele</div>
-      <div id="loginVersion" style="font-size:11px; color:#8896a8; font-weight:500;">v1.2.0</div>
+      <div id="loginVersion" style="font-size:11px; color:#8896a8; font-weight:500;">v1.3.0</div>
     </div>
     <div style="font-size:13px; color:#5a6878; margin-bottom:20px;">Sign in with a project-steele profile. The dashboard API key stays linked to the profile.</div>
     <div class="auth-tabs">
@@ -205,7 +241,7 @@
 
 <div class="topbar">
   <div class="topbar-left">
-    <div class="brand">project-steele <span id="appVersion" class="app-version">v1.2.0</span></div>
+    <div class="brand">project-steele <span id="appVersion" class="app-version">v1.3.0</span></div>
   </div>
   <div class="topbar-actions">
     <div id="orgPicker" class="org-picker hidden">
@@ -218,6 +254,7 @@
         <button id="cliLauncher" class="tools-menu-item" role="menuitem">CLI</button>
         <button id="swimLauncher" class="tools-menu-item" role="menuitem">SWIM</button>
         <button id="latencyLauncher" class="tools-menu-item" role="menuitem">Latency</button>
+        <button id="overviewLauncher" class="tools-menu-item" role="menuitem">Organization overview</button>
         <button id="downloadLauncher" class="tools-menu-item" role="menuitem">Firmware downloads</button>
       </div>
     </div>
@@ -454,6 +491,24 @@
   <div class="latency-grid" id="latencyGrid"></div>
 </div>
 
+<div class="container hidden" id="overviewPage">
+  <div class="page-head">
+    <div>
+      <h1>Organization overview</h1>
+      <div class="subtitle">Health, inventory, alerts and licensing for the selected organization.</div>
+    </div>
+    <div class="overview-actions">
+      <button class="secondary" id="overviewBack">Back to onboarding</button>
+      <button class="primary" id="btnOverviewRefresh">Refresh</button>
+    </div>
+  </div>
+
+  <div id="overviewErr" class="err-banner hidden"></div>
+  <div id="overviewContent">
+    <div class="card">Open the overview to load organization health.</div>
+  </div>
+</div>
+
 <script>
 let networks = [];
 let pollTimer = null;
@@ -463,6 +518,7 @@ let latencyRefreshTimer = null;
 let latencyRunning = false;
 let swimJobIds = [];
 let lastSwimJobs = [];
+let lastOverview = null;
 let selectedSwimJobId = null;
 let firmwareDownloadsDismissed = false;
 let firmwareDownloadsPinnedOpen = false;
@@ -717,6 +773,8 @@ function resetWorkspaceForOrganizationChange() {
   networks = [];
   runId = null;
   mode = null;
+  lastOverview = null;
+  clearOverviewErr();
   openJobLogs.clear();
   document.querySelectorAll('.mode-opt').forEach(o => o.classList.remove('selected'));
   $('cloudWarning').classList.add('hidden');
@@ -750,6 +808,7 @@ function showMainPage() {
   $('cliPage').classList.add('hidden');
   $('swimPage').classList.add('hidden');
   $('latencyPage').classList.add('hidden');
+  $('overviewPage').classList.add('hidden');
   $('mainPage').classList.remove('hidden');
 }
 
@@ -775,6 +834,7 @@ function showCliPage() {
   clearErr();
   $('swimPage').classList.add('hidden');
   $('latencyPage').classList.add('hidden');
+  $('overviewPage').classList.add('hidden');
   if (!$('cliUser').value && $('user').value) $('cliUser').value = $('user').value;
   if (!$('cliPw').value && $('pw').value) $('cliPw').value = $('pw').value;
   $('mainPage').classList.add('hidden');
@@ -787,6 +847,7 @@ function showSwimPage() {
   clearErr();
   $('cliPage').classList.add('hidden');
   $('latencyPage').classList.add('hidden');
+  $('overviewPage').classList.add('hidden');
   if (!$('swimUser').value && $('user').value) $('swimUser').value = $('user').value;
   if (!$('swimPw').value && $('pw').value) $('swimPw').value = $('pw').value;
   $('mainPage').classList.add('hidden');
@@ -799,10 +860,26 @@ function showLatencyPage() {
   clearErr();
   $('cliPage').classList.add('hidden');
   $('swimPage').classList.add('hidden');
+  $('overviewPage').classList.add('hidden');
   $('mainPage').classList.add('hidden');
   $('latencyPage').classList.remove('hidden');
   if (!$('latencyGrid').children.length) renderLatencyResults({ results: [] });
   startLatencyAutoRefresh();
+}
+
+function showOverviewPage() {
+  stopLatencyAutoRefresh();
+  clearErr();
+  clearOverviewErr();
+  $('cliPage').classList.add('hidden');
+  $('swimPage').classList.add('hidden');
+  $('latencyPage').classList.add('hidden');
+  $('mainPage').classList.add('hidden');
+  $('overviewPage').classList.remove('hidden');
+  if (!lastOverview) {
+    $('overviewContent').innerHTML = '<div class="card">Loading organization overview...</div>';
+  }
+  loadOrganizationOverview();
 }
 
 function showCliErr(message) {
@@ -833,6 +910,16 @@ function showLatencyErr(message) {
 
 function clearLatencyErr() {
   $('latencyErr').classList.add('hidden');
+}
+
+function showOverviewErr(message) {
+  const box = $('overviewErr');
+  box.textContent = message;
+  box.classList.remove('hidden');
+}
+
+function clearOverviewErr() {
+  $('overviewErr').classList.add('hidden');
 }
 
 function latencyPageVisible() {
@@ -1277,6 +1364,189 @@ async function runLatencyTest(auto = false) {
   }
 }
 
+function overviewTone(score) {
+  if (score >= 90) return 'healthy';
+  if (score >= 70) return 'attention';
+  return 'risk';
+}
+
+function formatOverviewCount(value) {
+  const number = Number(value || 0);
+  return Number.isFinite(number) ? number.toLocaleString() : '0';
+}
+
+function overviewLabel(value) {
+  const text = String(value || 'unknown').replace(/[_-]+/g, ' ').trim();
+  return text ? text.charAt(0).toUpperCase() + text.slice(1) : 'Unknown';
+}
+
+function overviewEntries(counts) {
+  return Object.entries(counts || {})
+    .map(([label, value]) => [label, Number(value || 0)])
+    .filter(([, value]) => value > 0)
+    .sort((a, b) => b[1] - a[1]);
+}
+
+function overviewBarTone(label) {
+  const normalized = String(label || '').toLowerCase();
+  if (['online', 'switch', 'wireless', 'appliance', 'camera', 'sensor', 'claimed', 'active', 'ok'].includes(normalized)) return 'good';
+  if (['offline', 'alerting', 'critical', 'failed', 'expired'].includes(normalized)) return 'bad';
+  if (['dormant', 'warning', 'warn', 'unused', 'unassigned'].includes(normalized)) return 'warn';
+  return '';
+}
+
+function renderOverviewBars(counts, emptyLabel = 'No data available') {
+  const entries = overviewEntries(counts);
+  if (!entries.length) {
+    return `<div class="overview-empty">${escapeHtml(emptyLabel)}</div>`;
+  }
+  const max = Math.max(...entries.map(([, value]) => value), 1);
+  return `<div class="overview-bars">${entries.slice(0, 8).map(([label, value]) => {
+    const pct = Math.max(5, Math.round((value / max) * 100));
+    const tone = overviewBarTone(label);
+    return `<div class="overview-bar-row">
+      <div>${escapeHtml(overviewLabel(label))}</div>
+      <div class="overview-bar-track"><div class="overview-bar-fill ${tone}" style="width:${pct}%;"></div></div>
+      <div style="text-align:right;">${formatOverviewCount(value)}</div>
+    </div>`;
+  }).join('')}</div>`;
+}
+
+function renderOverviewRows(items, renderItem, emptyLabel) {
+  const list = Array.isArray(items) ? items : [];
+  if (!list.length) return `<div class="overview-empty">${escapeHtml(emptyLabel)}</div>`;
+  return `<div class="overview-list">${list.map(renderItem).join('')}</div>`;
+}
+
+function formatOverviewDate(value) {
+  if (!value) return 'Not reported';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+  return date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+}
+
+function renderOrganizationOverview(data) {
+  const organization = data.organization || {};
+  const health = data.health || {};
+  const summary = data.summary || {};
+  const networksInfo = data.networks || {};
+  const devicesInfo = data.devices || {};
+  const inventoryInfo = data.inventory || {};
+  const alertsInfo = data.alerts || {};
+  const licensesInfo = data.licenses || {};
+  const warnings = Array.isArray(data.warnings) ? data.warnings : [];
+  const score = Number(health.score || 0);
+  const deviceTotal = Number(summary.device_status_count || devicesInfo.total || 0);
+  const online = Number(summary.online_count || 0);
+  const generated = data.generated_at ? new Date(data.generated_at * 1000).toLocaleString() : 'just now';
+  const notes = Array.isArray(health.notes) ? health.notes : [];
+  const inventoryMix = Object.assign(
+    {},
+    { claimed: inventoryInfo.claimed || 0, unassigned: inventoryInfo.unassigned || 0 },
+    inventoryInfo.by_product_type || {},
+  );
+
+  $('overviewContent').innerHTML = `
+    <div class="overview-hero ${overviewTone(score)}">
+      <div>
+        <div class="overview-kicker">${escapeHtml(organization.name || 'Selected organization')}</div>
+        <h2>Organization health</h2>
+        <div class="overview-notes">${escapeHtml(notes.join(' · ') || 'No health notes available')}</div>
+        <div style="color:#8896a8; font-size:12px; margin-top:8px;">Updated ${escapeHtml(generated)}</div>
+      </div>
+      <div class="overview-score">
+        <span class="score">${formatOverviewCount(score)}</span>
+        <span class="label">${escapeHtml(health.label || 'Unknown')}</span>
+      </div>
+    </div>
+
+    ${warnings.length ? `<div class="overview-warning"><strong>Partial data:</strong> ${escapeHtml(warnings.join(' · '))}</div>` : ''}
+
+    <div class="stat-grid">
+      <div class="stat"><div><div class="num">${formatOverviewCount(summary.network_count)}</div><div class="label">Networks</div></div><div class="icon" style="background:#eef4ff; color:#1858c4;">N</div></div>
+      <div class="stat"><div><div class="num">${formatOverviewCount(online)}/${formatOverviewCount(deviceTotal)}</div><div class="label">Online devices</div></div><div class="icon" style="background:#e6f7ed; color:#1a7e3e;">✓</div></div>
+      <div class="stat"><div><div class="num">${formatOverviewCount(summary.alert_count)}</div><div class="label">Alerts</div></div><div class="icon" style="background:#fef4e6; color:#a96a00;">!</div></div>
+      <div class="stat"><div><div class="num" style="font-size:18px;">${escapeHtml(summary.license_status || 'Unknown')}</div><div class="label">Licensing</div></div><div class="icon" style="background:#f0f2f5; color:#5a6878;">L</div></div>
+    </div>
+
+    <div class="overview-grid">
+      <div class="overview-panel">
+        <h2>Networks <span>${formatOverviewCount(networksInfo.total || summary.network_count)}</span></h2>
+        <div class="overview-panel-sub">Product mix across the selected organization.</div>
+        ${renderOverviewBars(networksInfo.by_product_type, 'No network product data available')}
+        ${renderOverviewRows(networksInfo.sample, item => `
+          <div class="overview-row">
+            <div><strong>${escapeHtml(item.name || 'Unnamed network')}</strong>${escapeHtml((item.product_types || []).join(', ') || 'No product type')} ${item.time_zone ? `· ${escapeHtml(item.time_zone)}` : ''}</div>
+            <div class="overview-row-meta">${formatOverviewCount((item.tags || []).length)} tags</div>
+          </div>
+        `, 'No networks returned')}
+      </div>
+
+      <div class="overview-panel">
+        <h2>Device status <span>${formatOverviewCount(deviceTotal)}</span></h2>
+        <div class="overview-panel-sub">Live dashboard status where available.</div>
+        ${renderOverviewBars(devicesInfo.by_status, 'No device status data available')}
+        ${renderOverviewRows(devicesInfo.sample, item => `
+          <div class="overview-row">
+            <div><strong>${escapeHtml(item.name || item.serial || 'Unknown device')}</strong>${escapeHtml(item.model || item.product_type || 'Unknown model')} ${item.network ? `· ${escapeHtml(item.network)}` : ''}</div>
+            <div class="overview-row-meta"><span class="pill ${overviewBarTone(item.status) === 'bad' ? 'failed' : overviewBarTone(item.status) === 'good' ? 'done' : 'pending'}">${escapeHtml(overviewLabel(item.status))}</span></div>
+          </div>
+        `, 'No device statuses returned')}
+      </div>
+
+      <div class="overview-panel">
+        <h2>Inventory <span>${formatOverviewCount(inventoryInfo.total)}</span></h2>
+        <div class="overview-panel-sub">${formatOverviewCount(inventoryInfo.claimed)} claimed · ${formatOverviewCount(inventoryInfo.unassigned)} unassigned.</div>
+        ${renderOverviewBars(inventoryMix, 'No inventory data available')}
+        ${renderOverviewRows(inventoryInfo.sample, item => `
+          <div class="overview-row">
+            <div><strong>${escapeHtml(item.name || item.serial || 'Inventory device')}</strong>${escapeHtml(item.model || item.product_type || 'Unknown model')} ${item.network ? `· ${escapeHtml(item.network)}` : ''}</div>
+            <div class="overview-row-meta">${escapeHtml(item.serial || '')}</div>
+          </div>
+        `, 'No inventory devices returned')}
+      </div>
+
+      <div class="overview-panel">
+        <h2>Alerts <span>${formatOverviewCount(alertsInfo.total)}</span></h2>
+        <div class="overview-panel-sub">${alertsInfo.available ? 'Open alert data from the dashboard.' : 'Alert data is unavailable for this organization or API scope.'}</div>
+        ${renderOverviewBars(alertsInfo.by_severity, alertsInfo.available ? 'No active alerts returned' : (alertsInfo.error || 'Alerts unavailable'))}
+        ${renderOverviewRows(alertsInfo.sample, item => `
+          <div class="overview-row">
+            <div><strong>${escapeHtml(item.title || 'Alert')}</strong>${escapeHtml(item.network || 'Organization')} ${item.device ? `· ${escapeHtml(item.device)}` : ''}</div>
+            <div class="overview-row-meta">${escapeHtml(overviewLabel(item.severity))}</div>
+          </div>
+        `, 'No alert details returned')}
+      </div>
+
+      <div class="overview-panel">
+        <h2>Licensing <span>${escapeHtml(licensesInfo.status || 'Unknown')}</span></h2>
+        <div class="overview-panel-sub">Expiration: ${escapeHtml(formatOverviewDate(licensesInfo.expiration_date))}</div>
+        ${renderOverviewBars(licensesInfo.counts, licensesInfo.error || 'No license counts available')}
+      </div>
+    </div>
+  `;
+}
+
+async function loadOrganizationOverview() {
+  clearOverviewErr();
+  const button = $('btnOverviewRefresh');
+  button.disabled = true;
+  button.textContent = 'Refreshing...';
+  try {
+    const data = await api('/api/organization/overview');
+    lastOverview = data;
+    renderOrganizationOverview(data);
+  } catch (e) {
+    showOverviewErr(e.message);
+    if (!lastOverview) {
+      $('overviewContent').innerHTML = '<div class="card">Could not load organization overview.</div>';
+    }
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Refresh';
+  }
+}
+
 function formatBytes(bytes) {
   if (bytes === null || bytes === undefined || bytes === '') return '';
   const units = ['B','KB','MB','GB'];
@@ -1479,9 +1749,11 @@ $('downloadLauncher').addEventListener('click', () => {
 $('cliLauncher').addEventListener('click', () => { closeToolsMenu(); showCliPage(); });
 $('swimLauncher').addEventListener('click', () => { closeToolsMenu(); showSwimPage(); });
 $('latencyLauncher').addEventListener('click', () => { closeToolsMenu(); showLatencyPage(); });
+$('overviewLauncher').addEventListener('click', () => { closeToolsMenu(); showOverviewPage(); });
 $('cliBack').addEventListener('click', showMainPage);
 $('swimBack').addEventListener('click', showMainPage);
 $('latencyBack').addEventListener('click', showMainPage);
+$('overviewBack').addEventListener('click', showMainPage);
 $('topOrgSelect').addEventListener('change', async (e) => {
   const organization = currentOrganizations().find(org => org.id === e.target.value);
   try {
@@ -1494,6 +1766,7 @@ $('btnCliRun').addEventListener('click', runCliCommand);
 $('btnSwimStart').addEventListener('click', startSwimUpgrade);
 $('btnSwimDownloadLog').addEventListener('click', downloadSwimLog);
 $('btnLatencyRun').addEventListener('click', () => runLatencyTest(false));
+$('btnOverviewRefresh').addEventListener('click', loadOrganizationOverview);
 $('cliCommand').addEventListener('keydown', (e) => {
   if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') runCliCommand();
 });
@@ -1512,6 +1785,8 @@ $('logoutBtn').addEventListener('click', async () => {
   clearCliErr();
   clearSwimErr();
   clearLatencyErr();
+  clearOverviewErr();
+  lastOverview = null;
   document.getElementById('loginUsername').value = '';
   document.getElementById('loginPassword').value = '';
   document.getElementById('profileApiKey').value = '';

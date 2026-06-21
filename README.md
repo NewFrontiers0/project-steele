@@ -179,6 +179,10 @@ For switches that use a management VRF, set **Copy VRF** to the management VRF n
 
 Use **Tools -> Latency** to run a continuous parallel latency test from the project-steele host. While the page is open, the app refreshes the measurements every 15 seconds. The first tile is the local default next-hop gateway detected from the app host routing table. The global tiles use public RIPE Atlas anchor IPv4 targets and show average RTT, packet loss, and target IP. The systemd service grants `CAP_NET_RAW` so the non-root service can run `ping`; if ICMP is unavailable, the tool falls back to TCP/443 connection timing. Set `LATENCY_MAX_PARALLEL` to tune concurrent probes; the default is 12.
 
+### Organization overview
+
+Use **Tools -> Organization overview** to inspect the selected organization with read-only dashboard data. The page summarizes networks, live device status, inventory, alerts, licensing, and an overall health score. Some dashboard endpoints are optional; unavailable data is shown as a partial-data warning instead of blocking the rest of the overview.
+
 ## How it works
 
 1. Create or sign in to a local project-steele profile. Profiles store a salted password hash plus the linked dashboard API key in `PROJECT_STEELE_USERS_FILE`.
@@ -207,6 +211,7 @@ Use **Tools -> Latency** to run a continuous parallel latency test from the proj
 | POST   | `/api/run`          | Start a batch — returns `run_id`                  |
 | GET    | `/api/run/{id}`     | Live job status — frontend polls this             |
 | GET    | `/api/networks`     | Network dropdown for the selected organization, filtered to switch networks |
+| GET    | `/api/organization/overview` | Read-only health, inventory, alert, and license summary for the selected organization |
 | GET    | `/api/firmware/downloads` | Firmware URL download status for the top-right panel |
 | POST   | `/api/firmware/downloads/source` | Set the firmware repository host and port from the web UI |
 | POST   | `/api/firmware/downloads/retry` | Retry failed firmware downloads, or restart one file with `force: true` |
